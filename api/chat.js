@@ -6,8 +6,15 @@ const GEMINI_API_KEY =
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 
-const REQUEST_TIMEOUT_MS = 5 * 60 * 1000; // 5 دقائق = 300,000 مللي ثانية
+const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 const TIMEOUT_MESSAGE = "انتهت مهلة الطلب، حاول مرة أخرى.";
+
+const GEMINI_VISION_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-4-carbon",
+  "gemini-4-neon",
+  "gemini-3.8-flash"
+];
 
 const GEMINI_MODELS = [
   "gemini-4-hydrogen",
@@ -89,10 +96,14 @@ function isCodeEditRequest(conversation, lastUserText) {
   return (hasCodeBlock && hasEditVerb) || (prevHasCode && hasEditVerb);
 }
 
-function buildSystemPrompt(userName, codeMode = false) {
+function buildSystemPrompt(userName, codeMode = false, language = "") {
   const cleanName = typeof userName === "string" ? userName.trim().slice(0, 40) : "";
   const stylePart = codeMode ? CODE_MODE_STYLE_RULES : SHORT_CLEAR_STYLE_RULES;
-  const base = `${BASE_IDENTITY_PROMPT} ${stylePart}`;
+  const langHint =
+    typeof language === "string" && language.trim()
+      ? ` اللغة الصوتية المختارة للمستخدم: ${language.trim()}.`
+      : "";
+  const base = `${BASE_IDENTITY_PROMPT} ${stylePart}${langHint}`;
 
   if (!cleanName || cleanName === "Guest") {
     return base;
@@ -140,8 +151,55 @@ function getModelTimeoutMs() {
   return REQUEST_TIMEOUT_MS;
 }
 
-function resolveModelList(requestedModel) {
+function parseDataUrl(dataUrl) {
+  if (typeof dataUrl !== "string") return null;
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return null;
+  return { mimeType: match[1], data: match[2] };
+}
+
+function sanitizeAttachments(attachments) {
+  if (!Array.isArray(attachments)) return [];
+  return attachments
+    .slice(0, 6)
+    .map((att) => {
+      if (!att || typeof att !== "object") return null;
+      if (att.type === "image") {
+        const parsed = parseDataUrl(att.dataUrl || att.data || "");
+        if (!parsed) return null;
+        return {
+          type: "image",
+          name: String(att.name || "image.jpg").slice(0, 80),
+          mimeType: parsed.mimeType,
+          data: parsed.data
+        };
+      }
+      if (att.type === "video_url" && typeof att.url === "string") {
+        const cleanUrl = att.url.trim().slice(0, 500);
+        if (!/^https?:\/\//i.test(cleanUrl)) return null;
+        return { type: "video_url", url: cleanUrl };
+      }
+      if (att.type === "video") {
+        return { type: "video", name: String(att.name || "video").slice(0, 80) };
+      }
+      return null;
+    })
+    .filter(Boolean);
+}
+
+function resolveModelList(requestedModel, hasVisualAttachments = false) {
   const clean = typeof requestedModel === "string" ? requestedModel.trim() : "";
+
+  if (hasVisualAttachments && GEMINI_API_KEY) {
+    const visionList = [
+      ...GEMINI_VISION_MODELS,
+      ...GEMINI_MODELS.filter((m) => !GEMINI_VISION_MODELS.includes(m))
+    ];
+    if (isGeminiModel(clean) && !visionList.includes(clean)) {
+      visionList.unshift(clean);
+    }
+    return visionList;
+  }
 
   if (isGeminiModel(clean)) {
     const orderedGemini = GEMINI_MODELS.includes(clean)
@@ -188,15 +246,52 @@ function sanitizePublicError(ar) {
     : "Unable to complete the request right now. Please try again.";
 }
 
-async function callGemini(modelName, conversation, activeSystemPrompt, maxTokens, signal) {
+async function callGemini(
+  modelName,
+  conversation,
+  attachments,
+  activeSystemPrompt,
+  maxTokens,
+  signal
+) {
   if (!GEMINI_API_KEY) {
     return { ok: false, status: 500 };
   }
 
-  const contents = conversation.map((m) => ({
-    role: m.role === "assistant" ? "model" : "user",
-    parts: [{ text: m.content }]
-  }));
+  const images = (attachments || []).filter((a) => a.type === "image");
+  const videoUrls = (attachments || []).filter((a) => a.type === "video_url").map((a) => a.url);
+  const videos = (attachments || []).filter((a) => a.type === "video").map((a) => a.name);
+
+  const contents = conversation.map((m, idx) => {
+    const isLastUser = m.role === "user" && idx === conversation.length - 1;
+    const parts = [{ text: m.content }];
+
+    if (isLastUser) {
+      for (const img of images) {
+        parts.push({
+          inlineData: {
+            mimeType: img.mimeType,
+            data: img.data
+          }
+        });
+      }
+      if (videoUrls.length) {
+        parts.push({
+          text: `روابط فيديو مرفقة للتحليل أو التلخيص إن أمكن: ${videoUrls.join(", ")}`
+        });
+      }
+      if (videos.length) {
+        parts.push({
+          text: `ملفات فيديو مرفقة (تم استخراج إطاراتها إن وجدت): ${videos.join(", ")}`
+        });
+      }
+    }
+
+    return {
+      role: m.role === "assistant" ? "model" : "user",
+      parts
+    };
+  });
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     modelName
@@ -287,15 +382,23 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { messages, model, userName } = req.body || {};
-    const candidateModels = resolveModelList(model);
+    const { messages, model, userName, attachments, language } = req.body || {};
+    const safeAttachments = sanitizeAttachments(attachments);
+    const hasVisual = safeAttachments.some((a) => a.type === "image");
+    const candidateModels = resolveModelList(model, hasVisual);
     const conversation = sanitizeConversation(messages);
+
+    if (hasVisual && !GEMINI_API_KEY) {
+      return res.status(400).json({
+        error: "تحليل الصور والكاميرا يتطلب تفعيل مفتاح Gemini في الخادم."
+      });
+    }
 
     const lastUserText =
       [...conversation].reverse().find((m) => m.role === "user")?.content || "";
     const ar = isArabicText(lastUserText);
     const codeMode = isCodeEditRequest(conversation, lastUserText);
-    const activeSystemPrompt = buildSystemPrompt(userName, codeMode);
+    const activeSystemPrompt = buildSystemPrompt(userName, codeMode, language);
     const maxTokens = codeMode ? 16384 : 8192;
 
     let lastStatus = 504;
@@ -305,6 +408,7 @@ export default async function handler(req, res) {
 
     for (const candidate of candidateModels) {
       const gemini = isGeminiModel(candidate);
+      if (hasVisual && !gemini) continue;
       if (gemini && skipGeminiAuth) continue;
       if (!gemini && skipGroqAuth) continue;
 
@@ -313,8 +417,21 @@ export default async function handler(req, res) {
 
       try {
         const result = gemini
-          ? await callGemini(candidate, conversation, activeSystemPrompt, maxTokens, controller.signal)
-          : await callGroq(candidate, conversation, activeSystemPrompt, maxTokens, controller.signal);
+          ? await callGemini(
+              candidate,
+              conversation,
+              safeAttachments,
+              activeSystemPrompt,
+              maxTokens,
+              controller.signal
+            )
+          : await callGroq(
+              candidate,
+              conversation,
+              activeSystemPrompt,
+              maxTokens,
+              controller.signal
+            );
 
         if (result.ok && result.text) {
           return res.status(200).json({
