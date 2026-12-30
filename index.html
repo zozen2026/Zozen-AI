@@ -229,16 +229,6 @@
     </div>
   </div>
 
-  <div class="backdrop" id="privacyNoticeModal">
-    <div class="modal" style="text-align:center;gap:12px">
-      <strong style="font-size:15px;color:#ea580c">تنويه الخصوصية</strong>
-      <div style="font-size:14px;font-weight:700;color:#0f172a;line-height:1.7;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px">
-        Zozen Studio لن تطلع على محادثاتك مع زوزين ذكاء اصطناعي
-      </div>
-      <button type="button" id="closePrivacyNoticeBtn" class="send" style="width:100%;padding:9px">حسناً</button>
-    </div>
-  </div>
-
   <script>
     const SB_URL="https://lzvtnfdgynwczrkwlwhf.supabase.co";
     const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
@@ -278,7 +268,6 @@
       sidebar=$("sidebar"),sidebarToggleBtn=$("sidebarToggleBtn"),sidebarCloseBtn=$("sidebarCloseBtn"),
       newChatBtn=$("newChatBtn"),chatListEl=$("chatList"),storageHint=$("storageHint"),
       deleteModal=$("deleteModal"),deleteText=$("deleteText"),confirmDeleteBtn=$("confirmDeleteBtn"),cancelDeleteBtn=$("cancelDeleteBtn"),
-      privacyNoticeModal=$("privacyNoticeModal"),closePrivacyNoticeBtn=$("closePrivacyNoticeBtn"),
       camBtn=$("camBtn"),snapAskBtn=$("snapAskBtn"),switchCamBtn=$("switchCamBtn"),closeCamBtn=$("closeCamBtn"),
       cameraStage=$("cameraStage"),camVideo=$("camVideo"),mediaFileInput=$("mediaFileInput"),
       attachmentsPreview=$("attachmentsPreview"),autoSpeakToggleBtn=$("autoSpeakToggleBtn");
@@ -602,8 +591,6 @@
 
     newChatBtn.onclick=async()=>{if(!busy){await createNewChat();sidebar.classList.remove("open");}};
     sidebarToggleBtn.onclick=()=>sidebar.classList.toggle("open");sidebarCloseBtn.onclick=()=>sidebar.classList.remove("open");
-    closePrivacyNoticeBtn.onclick=()=>privacyNoticeModal.classList.remove("open");
-    privacyNoticeModal.onclick=e=>{if(e.target===privacyNoticeModal)privacyNoticeModal.classList.remove("open");};
 
     async function copyFixedUrl(){
       try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(SHARE_URL);return true;}}catch{}
@@ -754,14 +741,14 @@
         if(mode==="signup"){
           const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:name||email.split("@")[0]}}});
           if(error){authStatus.textContent=error.message;return;}
-          if(data?.user){await applySessionUser(data.user,name,true);authModal.classList.remove("open");privacyNoticeModal.classList.add("open");}
+          if(data?.user){await applySessionUser(data.user,name,true);authModal.classList.remove("open");}
         }else{
           const {data,error}=await sb.auth.signInWithPassword({email,password});
           if(error){authStatus.textContent=error.message;return;}
           if(data?.session?.user){
             const ok=await requestLoginApproval(data.session.user.id);
             if(!ok){await sb.auth.signOut();await applySessionUser(null,"",true);authStatus.textContent=I18N[lang].rejectedMsg;return;}
-            await applySessionUser(data.session.user,"",true);authModal.classList.remove("open");privacyNoticeModal.classList.add("open");
+            await applySessionUser(data.session.user,"",true);authModal.classList.remove("open");
           }
         }
       }finally{authSubmit.disabled=false;}
