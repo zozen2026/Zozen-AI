@@ -61,14 +61,11 @@
     .mic-btn.active{background:linear-gradient(135deg,#ef4444,#ec4899);color:#fff;border-color:#ef4444}
     footer{border-top:1px solid var(--border);padding:10px 14px;background:var(--card)}
 
-    /* أزرار شريط الوسائط العصرية بنفس هوية Zozen AI */
     .media-bar{max-width:860px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .tool-btn,.file-pill{
-      display:inline-flex;align-items:center;gap:7px;
-      padding:8px 14px;border-radius:999px;
-      border:1px solid #e2e8f0;background:rgba(255,255,255,.92);
-      color:#1e293b;font-size:13px;font-weight:700;cursor:pointer;
-      box-shadow:0 2px 8px rgba(15,23,42,.05);
+      display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;
+      border:1px solid #e2e8f0;background:rgba(255,255,255,.92);color:#1e293b;
+      font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.05);
       transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease,background .16s ease;
     }
     .tool-btn:hover:not(:disabled),.file-pill:hover{transform:translateY(-1px);border-color:#fdba74;box-shadow:0 6px 16px rgba(234,88,12,.12)}
@@ -77,14 +74,13 @@
     .tool-btn.primary-soft:disabled{opacity:.48;cursor:not-allowed;transform:none;box-shadow:none}
     .tool-btn.active-on{background:linear-gradient(135deg,#ea580c,#7c3aed);color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(124,58,237,.22)}
 
-    /* شاشة الكاميرا مع الأزرار العائمة */
     .camera-stage{
-      display:none;max-width:860px;margin:0 auto 10px;
+      display:none;max-width:860px;width:100%;margin:0 auto 10px;
       position:relative;border-radius:18px;overflow:hidden;
       border:1.5px solid #fed7aa;box-shadow:0 12px 30px rgba(15,23,42,.12);background:#f8fafc;
     }
     .camera-stage.open{display:block}
-    .camera-stage video{width:100%;max-height:280px;display:block;object-fit:cover}
+    .camera-stage video{width:100%;max-height:300px;display:block;object-fit:cover}
     .cam-overlay-bar{
       position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
       display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:999px;
@@ -92,8 +88,7 @@
       border:1px solid rgba(255,255,255,.85);box-shadow:0 8px 24px rgba(15,23,42,.16);
     }
     .cam-ico-btn{
-      width:42px;height:42px;border-radius:50%;padding:0;
-      display:inline-flex;align-items:center;justify-content:center;
+      width:42px;height:42px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;
       border:1px solid rgba(203,213,225,.8);background:#fff;color:#0f172a;cursor:pointer;
       transition:transform .15s ease,background .15s ease,color .15s ease;
     }
@@ -106,10 +101,21 @@
     .mobile-only-cam{display:none}
     @media (pointer:coarse),(max-width:768px){.mobile-only-cam{display:inline-flex}}
 
+    /* وضع الكاميرا الكامل: إخفاء كل ما في الأعلى والرسائل أثناء فتح الكاميرا */
+    body.camera-mode header,
+    body.camera-mode .sidebar,
+    body.camera-mode #chat,
+    body.camera-mode .media-bar,
+    body.camera-mode .attachments-preview{display:none !important}
+    body.camera-mode .main-pane{justify-content:space-between}
+    body.camera-mode footer{flex:1;display:flex;flex-direction:column;justify-content:space-between;border-top:none;background:transparent;padding:14px}
+    body.camera-mode .camera-stage.open{flex:1;max-height:none;display:flex;align-items:center;justify-content:center}
+    body.camera-mode .camera-stage video{height:100%;max-height:none}
+
     .attachments-preview{max-width:860px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap}
     .att-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:12px}
     .att-chip img{width:28px;height:28px;object-fit:cover;border-radius:5px}
-    form{max-width:860px;margin:0 auto;display:flex;gap:8px;align-items:center}
+    form{max-width:860px;width:100%;margin:0 auto;display:flex;gap:8px;align-items:center}
     textarea{flex:1;resize:none;border:1px solid #cbd5e1;border-radius:12px;padding:9px 12px;font-family:inherit;font-size:14px;min-height:42px;max-height:110px;background:#fff}
     .send{background:var(--grad);color:#fff;border:none;font-weight:700;padding:10px 16px}
     .backdrop{position:fixed;inset:0;background:rgba(15,23,42,.38);display:none;align-items:center;justify-content:center;padding:14px;z-index:50}
@@ -430,14 +436,22 @@
     }
 
     async function startCamera(){
-      stopCamera();
+      stopCamera(false);
       camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode},audio:false});
-      camVideo.srcObject=camStream;cameraStage.classList.add("open");snapAskBtn.disabled=false;
+      camVideo.srcObject=camStream;
+      cameraStage.classList.add("open");
+      document.body.classList.add("camera-mode");
+      sidebar.classList.remove("open");
+      snapAskBtn.disabled=false;
     }
-    function stopCamera(){
+
+    function stopCamera(exitMode=true){
       if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
-      cameraStage.classList.remove("open");snapAskBtn.disabled=true;
+      cameraStage.classList.remove("open");
+      snapAskBtn.disabled=true;
+      if(exitMode)document.body.classList.remove("camera-mode");
     }
+
     function captureCameraFrame(){
       if(!camStream||!camVideo.videoWidth)return null;
       const c=document.createElement("canvas");
@@ -447,9 +461,9 @@
       return c.toDataURL("image/jpeg",0.78);
     }
 
-    camBtn.onclick=()=>startCamera().catch(()=>alert("تعذر الوصول إلى الكاميرا. تأكد من تشغيل الموقع عبر HTTPS."));
-    switchCamBtn.onclick=()=>{facingMode=facingMode==="environment"?"user":"environment";startCamera();};
-    closeCamBtn.onclick=stopCamera;
+    camBtn.onclick=()=>startCamera().catch(()=>{stopCamera(true);alert("تعذر الوصول إلى الكاميرا. تأكد من تشغيل الموقع عبر HTTPS.");});
+    switchCamBtn.onclick=()=>{facingMode=facingMode==="environment"?"user":"environment";startCamera().catch(()=>stopCamera(true));};
+    closeCamBtn.onclick=()=>stopCamera(true);
     camSnapOverlayBtn.onclick=()=>snapAskBtn.click();
 
     camMuteBtn.onclick=()=>{
@@ -690,8 +704,8 @@
       presenceChannel.on("presence",{event:"sync"},updateLiveDevicesCount).on("presence",{event:"join"},updateLiveDevicesCount).on("presence",{event:"leave"},updateLiveDevicesCount)
         .subscribe(async status=>{if(status==="SUBSCRIBED"){presenceSubscribed=true;await trackCurrentDevice(true);updateLiveDevicesCount();startPeriodicPresenceSync();}});
     }
-    window.addEventListener("pagehide",()=>{stopPeriodicPresenceSync();untrackCurrentDevice();stopCamera();});
-    window.addEventListener("beforeunload",()=>{stopPeriodicPresenceSync();untrackCurrentDevice();stopCamera();});
+    window.addEventListener("pagehide",()=>{stopPeriodicPresenceSync();untrackCurrentDevice();stopCamera(true);});
+    window.addEventListener("beforeunload",()=>{stopPeriodicPresenceSync();untrackCurrentDevice();stopCamera(true);});
     document.addEventListener("visibilitychange",async()=>{if(document.hidden){await untrackCurrentDevice();updateLiveDevicesCount();}else{await trackCurrentDevice(true);updateLiveDevicesCount();}});
 
     function applyLang(){
