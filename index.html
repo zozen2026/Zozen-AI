@@ -60,14 +60,53 @@
     .mic-btn{padding:8px 10px;display:inline-flex;align-items:center;justify-content:center}
     .mic-btn.active{background:linear-gradient(135deg,#ef4444,#ec4899);color:#fff;border-color:#ef4444}
     footer{border-top:1px solid var(--border);padding:10px 14px;background:var(--card)}
-    .media-bar,.camera-stage,.attachments-preview{max-width:860px;margin:0 auto 8px}
-    .media-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-    .file-pill{cursor:pointer;border:1px solid #cbd5e1;padding:6px 10px;border-radius:10px;background:#fff;font-size:13px;display:inline-flex;align-items:center;gap:4px}
-    .camera-stage{display:none;border:1px solid #fed7aa;border-radius:12px;padding:8px;background:#fff}
+
+    /* أزرار شريط الوسائط العصرية بنفس هوية Zozen AI */
+    .media-bar{max-width:860px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .tool-btn,.file-pill{
+      display:inline-flex;align-items:center;gap:7px;
+      padding:8px 14px;border-radius:999px;
+      border:1px solid #e2e8f0;background:rgba(255,255,255,.92);
+      color:#1e293b;font-size:13px;font-weight:700;cursor:pointer;
+      box-shadow:0 2px 8px rgba(15,23,42,.05);
+      transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease,background .16s ease;
+    }
+    .tool-btn:hover:not(:disabled),.file-pill:hover{transform:translateY(-1px);border-color:#fdba74;box-shadow:0 6px 16px rgba(234,88,12,.12)}
+    .tool-btn:active:not(:disabled),.file-pill:active{transform:scale(.97)}
+    .tool-btn.primary-soft{background:linear-gradient(135deg,#fff7ed,#f5f3ff);border-color:#fdba74;color:#c2410c}
+    .tool-btn.primary-soft:disabled{opacity:.48;cursor:not-allowed;transform:none;box-shadow:none}
+    .tool-btn.active-on{background:linear-gradient(135deg,#ea580c,#7c3aed);color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(124,58,237,.22)}
+
+    /* شاشة الكاميرا مع الأزرار العائمة */
+    .camera-stage{
+      display:none;max-width:860px;margin:0 auto 10px;
+      position:relative;border-radius:18px;overflow:hidden;
+      border:1.5px solid #fed7aa;box-shadow:0 12px 30px rgba(15,23,42,.12);background:#f8fafc;
+    }
     .camera-stage.open{display:block}
-    .camera-stage video{width:100%;max-height:240px;border-radius:10px;object-fit:cover;background:#0f172a}
-    .camera-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-    .attachments-preview{display:flex;gap:6px;flex-wrap:wrap}
+    .camera-stage video{width:100%;max-height:280px;display:block;object-fit:cover}
+    .cam-overlay-bar{
+      position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+      display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:999px;
+      background:rgba(255,255,255,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+      border:1px solid rgba(255,255,255,.85);box-shadow:0 8px 24px rgba(15,23,42,.16);
+    }
+    .cam-ico-btn{
+      width:42px;height:42px;border-radius:50%;padding:0;
+      display:inline-flex;align-items:center;justify-content:center;
+      border:1px solid rgba(203,213,225,.8);background:#fff;color:#0f172a;cursor:pointer;
+      transition:transform .15s ease,background .15s ease,color .15s ease;
+    }
+    .cam-ico-btn:hover{transform:scale(1.06)}
+    .cam-ico-btn:active{transform:scale(.94)}
+    .cam-ico-btn svg{width:19px;height:19px}
+    .cam-ico-btn.capture{width:48px;height:48px;background:var(--grad);color:#fff;border:none;box-shadow:0 6px 18px rgba(234,88,12,.32)}
+    .cam-ico-btn.muted{background:#fee2e2;color:#dc2626;border-color:#fca5a5}
+    .cam-ico-btn.close{background:#fff1f2;color:#e11d48;border-color:#fecdd3}
+    .mobile-only-cam{display:none}
+    @media (pointer:coarse),(max-width:768px){.mobile-only-cam{display:inline-flex}}
+
+    .attachments-preview{max-width:860px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap}
     .att-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:12px}
     .att-chip img{width:28px;height:28px;object-fit:cover;border-radius:5px}
     form{max-width:860px;margin:0 auto;display:flex;gap:8px;align-items:center}
@@ -154,21 +193,41 @@
       <main id="chat"></main>
       <footer>
         <div class="media-bar">
-          <button type="button" id="camBtn">📷 كاميرا مباشرة</button>
-          <button type="button" id="snapAskBtn" disabled>🔍 ما هذا؟</button>
+          <button type="button" id="camBtn" class="tool-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>كاميرا مباشرة</span>
+          </button>
+          <button type="button" id="snapAskBtn" class="tool-btn primary-soft" disabled>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>ما هذا؟</span>
+          </button>
           <label class="file-pill">
-            📎 صورة / فيديو
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            <span>صورة / فيديو</span>
             <input type="file" id="mediaFileInput" accept="image/*,video/*" multiple hidden />
           </label>
-          <button type="button" id="autoSpeakToggleBtn">🔊 نطق تلقائي: تشغيل</button>
+          <button type="button" id="autoSpeakToggleBtn" class="tool-btn active-on">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <span>نطق تلقائي</span>
+          </button>
         </div>
+
         <div class="camera-stage" id="cameraStage">
           <video id="camVideo" autoplay playsinline muted></video>
-          <div class="camera-actions">
-            <button type="button" id="switchCamBtn">🔄 تبديل الكاميرا</button>
-            <button type="button" id="closeCamBtn">✖ إغلاق الكاميرا</button>
+          <div class="cam-overlay-bar">
+            <button type="button" id="camMuteBtn" class="cam-ico-btn" title="كتم المايك" aria-label="كتم المايك"></button>
+            <button type="button" id="camSnapOverlayBtn" class="cam-ico-btn capture" title="التقاط وسؤال: ما هذا؟" aria-label="ما هذا؟">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            </button>
+            <button type="button" id="switchCamBtn" class="cam-ico-btn mobile-only-cam" title="قلب الكاميرا" aria-label="قلب الكاميرا">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            </button>
+            <button type="button" id="closeCamBtn" class="cam-ico-btn close" title="إغلاق الكاميرا" aria-label="إغلاق الكاميرا">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
           </div>
         </div>
+
         <div class="attachments-preview" id="attachmentsPreview"></div>
         <form id="chatForm">
           <button type="button" id="micBtn" class="mic-btn" aria-label="Mic"></button>
@@ -246,6 +305,8 @@
     const USER_SVG=`<svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.8 5-5.5 8-5.5s6.2 1.7 8 5.5"/></svg>`;
     const MIC_ICO=`<svg class="ico" style="width:17px;height:17px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>`;
     const MIC_REC=`<svg class="ico" style="width:17px;height:17px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><circle cx="19" cy="5" r="2.5" fill="currentColor" stroke="none"/></svg>`;
+    const MIC_ON_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
+    const MIC_OFF_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><path d="M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
     const COPY_ICO=`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
     const CHK_ICO=`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>`;
     const EDIT_ICO=`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
@@ -268,19 +329,20 @@
       sidebar=$("sidebar"),sidebarToggleBtn=$("sidebarToggleBtn"),sidebarCloseBtn=$("sidebarCloseBtn"),
       newChatBtn=$("newChatBtn"),chatListEl=$("chatList"),storageHint=$("storageHint"),
       deleteModal=$("deleteModal"),deleteText=$("deleteText"),confirmDeleteBtn=$("confirmDeleteBtn"),cancelDeleteBtn=$("cancelDeleteBtn"),
-      camBtn=$("camBtn"),snapAskBtn=$("snapAskBtn"),switchCamBtn=$("switchCamBtn"),closeCamBtn=$("closeCamBtn"),
-      cameraStage=$("cameraStage"),camVideo=$("camVideo"),mediaFileInput=$("mediaFileInput"),
-      attachmentsPreview=$("attachmentsPreview"),autoSpeakToggleBtn=$("autoSpeakToggleBtn");
+      camBtn=$("camBtn"),snapAskBtn=$("snapAskBtn"),camMuteBtn=$("camMuteBtn"),camSnapOverlayBtn=$("camSnapOverlayBtn"),
+      switchCamBtn=$("switchCamBtn"),closeCamBtn=$("closeCamBtn"),cameraStage=$("cameraStage"),camVideo=$("camVideo"),
+      mediaFileInput=$("mediaFileInput"),attachmentsPreview=$("attachmentsPreview"),autoSpeakToggleBtn=$("autoSpeakToggleBtn");
 
     let lang=localStorage.getItem("zozen_ai_lang")||"ar",voices=[],mode="login",history=[],busy=false,activeUserName="Guest",
       currentUser=null,currentAvatar="",isListening=false,recognition=null,realtimeSub=null,pendingReqId=null,
       presenceChannel=null,presenceSubscribed=false,presenceTimer=null,lastTrackedAt=0,
       chats=[],activeChatId=null,pendingDeleteChatId=null,lastSyncedUserId=null,expirySweepTimer=null,
-      camStream=null,facingMode="environment",pendingAttachments=[],autoSpeakEnabled=true,silenceTimer=null;
+      camStream=null,facingMode="environment",pendingAttachments=[],autoSpeakEnabled=true,silenceTimer=null,isCamMicMuted=false;
 
     const deviceId="dev-"+(crypto?.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2,12));
     micBtn.innerHTML=MIC_ICO;
     shareLinkBtn.innerHTML=COPY_ICO;
+    camMuteBtn.innerHTML=MIC_ON_SVG;
 
     const genId=()=>crypto?.randomUUID?crypto.randomUUID():("id-"+Date.now()+"-"+Math.random().toString(36).slice(2,9));
     const isSafeAvatarSrc=src=>typeof src==="string"&&(/^(data:image\/(png|jpeg|jpg|webp|gif);base64,)/i.test(src)||/^https:\/\//i.test(src));
@@ -388,6 +450,15 @@
     camBtn.onclick=()=>startCamera().catch(()=>alert("تعذر الوصول إلى الكاميرا. تأكد من تشغيل الموقع عبر HTTPS."));
     switchCamBtn.onclick=()=>{facingMode=facingMode==="environment"?"user":"environment";startCamera();};
     closeCamBtn.onclick=stopCamera;
+    camSnapOverlayBtn.onclick=()=>snapAskBtn.click();
+
+    camMuteBtn.onclick=()=>{
+      isCamMicMuted=!isCamMicMuted;
+      camMuteBtn.classList.toggle("muted",isCamMicMuted);
+      camMuteBtn.innerHTML=isCamMicMuted?MIC_OFF_SVG:MIC_ON_SVG;
+      camMuteBtn.title=isCamMicMuted?"تشغيل المايك":"كتم المايك";
+      if(isCamMicMuted&&isListening&&recognition){clearTimeout(silenceTimer);try{recognition.stop();}catch{}}
+    };
 
     snapAskBtn.onclick=async()=>{
       const frame=captureCameraFrame();if(!frame)return;
@@ -444,7 +515,8 @@
 
     autoSpeakToggleBtn.onclick=()=>{
       autoSpeakEnabled=!autoSpeakEnabled;
-      autoSpeakToggleBtn.textContent=autoSpeakEnabled?"🔊 نطق تلقائي: تشغيل":"🔇 نطق تلقائي: إيقاف";
+      autoSpeakToggleBtn.classList.toggle("active-on",autoSpeakEnabled);
+      autoSpeakToggleBtn.querySelector("span").textContent=autoSpeakEnabled?"نطق تلقائي":"نطق متوقف";
     };
 
     function renderChatList(){
@@ -657,6 +729,7 @@
       const rec=new SR();rec.interimResults=true;rec.continuous=true;
       rec.onstart=()=>{isListening=true;micBtn.classList.add("active");micBtn.innerHTML=MIC_REC;};
       rec.onresult=ev=>{
+        if(isCamMicMuted)return;
         clearTimeout(silenceTimer);
         let combined="";
         for(let i=ev.resultIndex;i<ev.results.length;i++)combined+=ev.results[i][0].transcript+" ";
@@ -672,7 +745,7 @@
     }
 
     micBtn.onclick=()=>{
-      if(busy)return;
+      if(busy||isCamMicMuted)return;
       if(!recognition)recognition=setupSpeechRecognition();
       if(!recognition)return;
       recognition.lang=voiceLangSelect.value||(lang==="ar"?"ar-SA":"en-US");
