@@ -17,6 +17,7 @@ const GEMINI_VISION_MODELS = [
 ];
 
 const GEMINI_MODELS = [
+  "gemini-2.5-flash",
   "gemini-4-hydrogen",
   "gemini-4-neon",
   "gemini-4-carbon",
@@ -33,7 +34,7 @@ const GROQ_MODELS = [
 const DEFAULT_AUTO_MODEL = GROQ_API_KEY
   ? "openai/gpt-oss-20b"
   : GEMINI_API_KEY
-    ? "gemini-4-hydrogen"
+    ? "gemini-2.5-flash"
     : "openai/gpt-oss-20b";
 
 const SAFETY_AND_BOUNDARY_RULES =
@@ -161,7 +162,7 @@ function parseDataUrl(dataUrl) {
 function sanitizeAttachments(attachments) {
   if (!Array.isArray(attachments)) return [];
   return attachments
-    .slice(0, 6)
+    .slice(0, 8)
     .map((att) => {
       if (!att || typeof att !== "object") return null;
       if (att.type === "image") {

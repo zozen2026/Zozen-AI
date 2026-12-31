@@ -101,7 +101,6 @@
     .mobile-only-cam{display:none}
     @media (pointer:coarse),(max-width:768px){.mobile-only-cam{display:inline-flex}}
 
-    /* وضع الكاميرا الكامل: إخفاء كل ما في الأعلى والرسائل أثناء فتح الكاميرا */
     body.camera-mode header,
     body.camera-mode .sidebar,
     body.camera-mode #chat,
@@ -303,7 +302,7 @@
 
     const AI_ACCOUNTS_TABLE="AI_accounts",CHATS_TABLE="chatss",SHARE_URL="https://myai-iota-amber.vercel.app/";
     const GUEST_STORAGE_KEY="zozen_ai_guest_chats_v1",CHAT_ENDPOINT="/api/chat";
-    const VISION_MODEL_FALLBACK="gemini-4-carbon";
+    const VISION_MODEL_FALLBACK="gemini-2.5-flash";
     const SILENCE_SEND_MS=2000;
     const MESSAGE_TTL_DAYS=4;
     const MESSAGE_TTL_MS=MESSAGE_TTL_DAYS*24*60*60*1000;
@@ -416,19 +415,31 @@
       });
     }
 
-    function extractVideoFrame(file){
-      return new Promise((res,rej)=>{
-        const url=URL.createObjectURL(file),v=document.createElement("video");
-        v.src=url;v.muted=true;v.currentTime=1;
-        v.onloadeddata=()=>{
+    async function extractVideoFrames(file){
+      const url=URL.createObjectURL(file);
+      const v=document.createElement("video");
+      v.src=url;v.muted=true;v.playsInline=true;
+      try{
+        await new Promise((res,rej)=>{
+          v.onloadedmetadata=res;
+          v.onerror=()=>rej(new Error("video metadata error"));
+        });
+        const dur=Number.isFinite(v.duration)&&v.duration>0?v.duration:2;
+        const times=[dur*0.2,dur*0.5,dur*0.8];
+        const frames=[];
+        for(const t of times){
+          v.currentTime=Math.min(t,Math.max(0,dur-0.1));
+          await new Promise(res=>{v.onseeked=res;});
           const c=document.createElement("canvas");
           c.width=Math.min(v.videoWidth||640,640);
           c.height=Math.round(((v.videoHeight||360)/(v.videoWidth||640))*c.width);
           c.getContext("2d").drawImage(v,0,0,c.width,c.height);
-          URL.revokeObjectURL(url);res(c.toDataURL("image/jpeg",0.75));
-        };
-        v.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("video frame error"));};
-      });
+          frames.push(c.toDataURL("image/jpeg",0.72));
+        }
+        return frames;
+      }finally{
+        URL.revokeObjectURL(url);
+      }
     }
 
     function extractVideoUrls(text){
@@ -489,8 +500,10 @@
           const dataUrl=await fileToDataUrl(file);
           pendingAttachments.push({type:"image",name:file.name,dataUrl});
         }else if(file.type.startsWith("video/")){
-          const frame=await extractVideoFrame(file).catch(()=>null);
-          if(frame)pendingAttachments.push({type:"image",name:`${file.name}-frame.jpg`,dataUrl:frame});
+          const frames=await extractVideoFrames(file).catch(()=>[]);
+          frames.forEach((frame,i)=>{
+            pendingAttachments.push({type:"image",name:`${file.name}-frame-${i+1}.jpg`,dataUrl:frame});
+          });
           pendingAttachments.push({type:"video",name:file.name});
         }
       }
@@ -506,6 +519,10 @@
       }
     });
 
+    document.addEventListener("pointerdown",()=>{
+      if("speechSynthesis"in window&&!window.speechSynthesis.speaking)loadVoices();
+    },{once:true});
+
     function detectVoiceLang(text=""){
       if(/[\u0900-\u097F]/.test(text))return "hi-IN";
       if(/[\u0600-\u06FF]/.test(text))return "ar-SA";
@@ -517,14 +534,24 @@
       if((!autoSpeakEnabled&&!forceSpeak)||!("speechSynthesis"in window)||!text)return;
       const clean=String(text).replace(/_{2,}/g," ").replace(/[^\u0600-\u06FF\u0900-\u097Fa-zA-Z0-9\s$.,?!،:؛\n]/g," ").replace(/\s+/g," ").trim();
       if(!clean)return;
-      const targetLang=detectVoiceLang(clean);
-      const prefix=targetLang.slice(0,2).toLowerCase();
-      const idx=parseInt(voiceSelect.value,10);
-      const chosen=(!Number.isNaN(idx)&&voices[idx])?voices[idx]:(voices.find(v=>/microsoft/i.test(v.name)&&v.lang.toLowerCase().startsWith(prefix))||voices.find(v=>v.lang.toLowerCase().startsWith(prefix))||null);
-      window.speechSynthesis.cancel();
-      const u=new SpeechSynthesisUtterance(clean);
-      u.lang=targetLang;if(chosen)u.voice=chosen;
-      window.speechSynthesis.speak(u);
+
+      const runSpeak=()=>{
+        const targetLang=detectVoiceLang(clean);
+        const prefix=targetLang.slice(0,2).toLowerCase();
+        const idx=parseInt(voiceSelect.value,10);
+        const chosen=(!Number.isNaN(idx)&&voices[idx])
+          ?voices[idx]
+          :(voices.find(v=>/microsoft/i.test(v.name)&&v.lang.toLowerCase().startsWith(prefix))
+            ||voices.find(v=>v.lang.toLowerCase().startsWith(prefix))
+            ||null);
+        window.speechSynthesis.cancel();
+        const u=new SpeechSynthesisUtterance(clean);
+        u.lang=targetLang;if(chosen)u.voice=chosen;
+        window.speechSynthesis.speak(u);
+      };
+
+      if(!voices.length){loadVoices();setTimeout(runSpeak,200);}
+      else runSpeak();
     }
 
     autoSpeakToggleBtn.onclick=()=>{
